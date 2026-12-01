@@ -1,5 +1,5 @@
-export type Fabric = "Modal" | "Cotton" | "Chiffon" | "Heavy Chiffon";
-export type Cut = "Bawal" | "Shawl";
+export type Fabric = "Modal" | "Cotton" | "Chiffon" | "Heavy Chiffon" | "Satin";
+export type Cut = "Bawal" | "Shawl" | "Instant";
 export type Pattern = "Plain" | "Printed";
 
 export interface Hijab {
