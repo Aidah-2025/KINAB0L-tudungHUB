@@ -8,7 +8,25 @@ import { colorDistance } from "@/lib/color";
 import { useMemo, useState } from "react";
 import Image from "next/image";
 
-const FABRICS = ["Modal", "Cotton", "Chiffon", "Heavy Chiffon"] as const;
+const TYPES = ["Shawl", "Bawal", "Instant"] as const;
+const FABRICS = ["Modal", "Cotton", "Chiffon", "Satin", "Jersey"] as const;
+
+const PRICE_MIN = 0;
+const PRICE_MAX = 150;
+
+type PriceSort = "featured" | "low-high" | "high-low";
+
+/** Heavy Chiffon products are reachable through the Chiffon chip. */
+const FABRIC_ALIASES: Record<string, string> = {
+  "heavy chiffon": "chiffon",
+};
+
+function matchesFabric(productFabric: string, selected: string[]): boolean {
+  if (selected.length === 0) return true;
+  const normalized =
+    FABRIC_ALIASES[productFabric.toLowerCase()] ?? productFabric.toLowerCase();
+  return selected.some((f) => f.toLowerCase() === normalized);
+}
 
 /** Palette drawn from the catalog itself, plus neutral pickers everyone looks for. */
 const SWATCHES = Array.from(
@@ -23,8 +41,6 @@ const SWATCHES = Array.from(
     ].map((hex) => [hex.toUpperCase(), hex])
   ).values()
 );
-
-const MAX_PRICE = 60;
 
 /** Styled fabric-drape SVG tinted with the hijab's color, used if the photo fails to load. */
 function drapeFallback(hex: string): string {
@@ -45,9 +61,84 @@ function drapeFallback(hex: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+function Chip({
+  label,
+  active,
+  onClick,
+  size = "md",
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  size?: "md" | "sm";
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={`rounded-full font-medium transition-all duration-200 active:scale-95 ${
+        size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"
+      } ${
+        active
+          ? "bg-rose-700 text-white shadow-md shadow-rose-700/25 ring-1 ring-rose-700"
+          : "bg-white text-stone-600 ring-1 ring-stone-200 hover:-translate-y-0.5 hover:text-rose-700 hover:ring-rose-300 hover:shadow-sm"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
+/** Dual-thumb price range slider built from two stacked native range inputs. */
+function PriceRangeSlider({
+  min,
+  max,
+  onChange,
+}: {
+  min: number;
+  max: number;
+  onChange: (min: number, max: number) => void;
+}) {
+  const pct = (v: number) => ((v - PRICE_MIN) / (PRICE_MAX - PRICE_MIN)) * 100;
+  return (
+    <div className="w-full">
+      <div className="relative h-6 w-full select-none">
+        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-stone-200" />
+        <div
+          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-rose-700"
+          style={{ left: `${pct(min)}%`, right: `${100 - pct(max)}%` }}
+        />
+        <input
+          type="range"
+          min={PRICE_MIN}
+          max={PRICE_MAX}
+          step={1}
+          value={min}
+          aria-label="Minimum price"
+          onChange={(e) => onChange(Math.min(Number(e.target.value), max - 1), max)}
+          className="range-thumb pointer-events-none absolute inset-x-0 top-1/2 w-full -translate-y-1/2 appearance-none bg-transparent"
+        />
+        <input
+          type="range"
+          min={PRICE_MIN}
+          max={PRICE_MAX}
+          step={1}
+          value={max}
+          aria-label="Maximum price"
+          onChange={(e) => onChange(min, Math.max(Number(e.target.value), min + 1))}
+          className="range-thumb pointer-events-none absolute inset-x-0 top-1/2 w-full -translate-y-1/2 appearance-none bg-transparent"
+        />
+      </div>
+      <p className="mt-2 text-sm font-semibold text-stone-800">
+        RM{min} – RM{max}
+      </p>
+    </div>
+  );
+}
+
 function ProductCard({ hijab, matchPct }: { hijab: Hijab; matchPct?: number }) {
   return (
-    <div className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200 transition hover:shadow-md">
+    <div className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
       <div className="relative">
         <Image
           src={hijab.image_url}
@@ -112,22 +203,56 @@ function ProductCard({ hijab, matchPct }: { hijab: Hijab; matchPct?: number }) {
 
 export default function Home() {
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
-  const [fabric, setFabric] = useState<string>("All");
-  const [pattern, setPattern] = useState<string>("All");
-  const [maxPrice, setMaxPrice] = useState<number>(MAX_PRICE);
+  const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [selectedFabrics, setSelectedFabrics] = useState<string[]>([]);
+  const [priceSort, setPriceSort] = useState<PriceSort>("featured");
+  const [priceRange, setPriceRange] = useState<[number, number]>([
+    PRICE_MIN,
+    PRICE_MAX,
+  ]);
+
+  const toggleFabric = (fabric: string) =>
+    setSelectedFabrics((list) =>
+      list.includes(fabric) ? list.filter((f) => f !== fabric) : [...list, fabric]
+    );
+
+  const [minPrice, maxPrice] = priceRange;
+  const hasActiveFilters =
+    selectedType !== null ||
+    selectedFabrics.length > 0 ||
+    priceSort !== "featured" ||
+    minPrice > PRICE_MIN ||
+    maxPrice < PRICE_MAX ||
+    selectedColor !== null;
+
+  const clearAllFilters = () => {
+    setSelectedType(null);
+    setSelectedFabrics([]);
+    setPriceSort("featured");
+    setPriceRange([PRICE_MIN, PRICE_MAX]);
+    setSelectedColor(null);
+  };
 
   const products = useMemo(() => {
     let list: Hijab[] = hijabs.filter(
       (h) =>
-        (fabric === "All" || h.fabric === fabric) &&
-        (pattern === "All" || h.pattern === pattern) &&
+        (selectedType === null ||
+          h.cut.toLowerCase() === selectedType.toLowerCase()) &&
+        matchesFabric(h.fabric, selectedFabrics) &&
+        h.price_myr >= minPrice &&
         h.price_myr <= maxPrice
     );
 
-    if (selectedColor) {
+    if (priceSort === "low-high") {
+      list = [...list].sort((a, b) => a.price_myr - b.price_myr);
+    } else if (priceSort === "high-low") {
+      list = [...list].sort((a, b) => b.price_myr - a.price_myr);
+    } else if (selectedColor) {
       const reference = selectedColor;
       list = [...list].sort(
-        (a, b) => colorDistance(a.hex_color, reference) - colorDistance(b.hex_color, reference)
+        (a, b) =>
+          colorDistance(a.hex_color, reference) -
+          colorDistance(b.hex_color, reference)
       );
     }
 
@@ -135,10 +260,15 @@ export default function Home() {
       hijab: h,
       matchPct:
         selectedColor !== undefined && selectedColor !== null
-          ? Math.max(0, Math.round((1 - colorDistance(h.hex_color, selectedColor!) / 441.7) * 100))
+          ? Math.max(
+              0,
+              Math.round(
+                (1 - colorDistance(h.hex_color, selectedColor!) / 441.7) * 100
+              )
+            )
           : undefined,
     }));
-  }, [selectedColor, fabric, pattern, maxPrice]);
+  }, [selectedColor, selectedType, selectedFabrics, priceSort, minPrice, maxPrice]);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -152,10 +282,113 @@ export default function Home() {
         </p>
       </header>
 
-      <section className="mb-8 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
+      {/* Filter + sorting toolbar */}
+      <section className="mb-6 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200 sm:p-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+          {/* Filters */}
+          <div className="flex flex-1 flex-col gap-4">
+            <div>
+              <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-widest text-stone-500">
+                Shop by Type
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {TYPES.map((t) => (
+                  <Chip
+                    key={t}
+                    label={t}
+                    active={selectedType === t}
+                    onClick={() => setSelectedType(selectedType === t ? null : t)}
+                  />
+                ))}
+              </div>
+            </div>
+            <div>
+              <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-widest text-stone-500">
+                Shop by Fabric
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {FABRICS.map((f) => (
+                  <Chip
+                    key={f}
+                    label={f}
+                    active={selectedFabrics.includes(f)}
+                    onClick={() => toggleFabric(f)}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Divider — vertical on desktop, horizontal on smaller screens */}
+          <div className="border-t border-stone-100 lg:hidden" aria-hidden="true" />
+          <div
+            className="hidden w-px self-stretch bg-stone-100 lg:block"
+            aria-hidden="true"
+          />
+
+          {/* Sorting */}
+          <div className="flex w-full flex-col gap-4 lg:w-72 lg:shrink-0">
+            <div>
+              <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-widest text-stone-500">
+                Sort by Price
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                <Chip
+                  size="sm"
+                  label="Featured"
+                  active={priceSort === "featured"}
+                  onClick={() => setPriceSort("featured")}
+                />
+                <Chip
+                  size="sm"
+                  label="Low to High"
+                  active={priceSort === "low-high"}
+                  onClick={() => setPriceSort("low-high")}
+                />
+                <Chip
+                  size="sm"
+                  label="High to Low"
+                  active={priceSort === "high-low"}
+                  onClick={() => setPriceSort("high-low")}
+                />
+              </div>
+            </div>
+            <div>
+              <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-widest text-stone-500">
+                Price Range
+              </h2>
+              <PriceRangeSlider
+                min={minPrice}
+                max={maxPrice}
+                onChange={(min, max) => setPriceRange([min, max])}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Results count + clear all */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4">
+          <p className="text-sm text-stone-600">
+            Showing{" "}
+            <span className="font-semibold text-stone-900">{products.length}</span>{" "}
+            of <span className="font-semibold text-stone-900">{hijabs.length}</span>{" "}
+            {hijabs.length === 1 ? "hijab" : "hijabs"}
+          </p>
+          {hasActiveFilters && (
+            <button
+              onClick={clearAllFilters}
+              className="rounded-full bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-100 hover:ring-rose-300 active:scale-95"
+            >
+              Clear All Filters ✕
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="mb-8 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200 sm:p-6">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-700">
-            1 · Pick a color
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+            Pick a color
           </h2>
           {selectedColor && (
             <button
@@ -175,7 +408,7 @@ export default function Home() {
               onClick={() => setSelectedColor(hex === selectedColor ? null : hex)}
               className={`h-10 w-10 rounded-full ring-2 transition hover:scale-110 ${
                 selectedColor === hex
-                  ? "ring-stone-900 scale-110"
+                  ? "scale-110 ring-stone-900"
                   : "ring-stone-200"
               }`}
               style={{ backgroundColor: hex }}
@@ -189,84 +422,19 @@ export default function Home() {
         </p>
       </section>
 
-      <section className="mb-8 grid gap-6 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-stone-200 sm:grid-cols-3">
-        <div>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-700">
-            2 · Fabric
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {["All", ...FABRICS].map((f) => (
-              <button
-                key={f}
-                onClick={() => setFabric(f)}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${
-                  fabric === f
-                    ? "bg-stone-900 text-white ring-stone-900"
-                    : "bg-white text-stone-700 ring-stone-300 hover:ring-stone-500"
-                }`}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-700">
-            3 · Pattern
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {["All", "Plain", "Printed"].map((p) => (
-              <button
-                key={p}
-                onClick={() => setPattern(p)}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${
-                  pattern === p
-                    ? "bg-stone-900 text-white ring-stone-900"
-                    : "bg-white text-stone-700 ring-stone-300 hover:ring-stone-500"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-700">
-            4 · Max price
-          </h2>
-          <div className="flex items-center gap-3">
-            <input
-              type="range"
-              min={20}
-              max={MAX_PRICE}
-              step={1}
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(Number(e.target.value))}
-              className="w-full accent-rose-700"
-            />
-            <span className="w-16 text-sm font-medium text-stone-700">
-              RM{maxPrice}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <p className="mb-4 text-sm text-stone-500">
-        {products.length} {products.length === 1 ? "hijab" : "hijabs"} found
-      </p>
-
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 transition-all duration-300 sm:grid-cols-2 lg:grid-cols-4">
         {products.map(({ hijab, matchPct }) => (
           <ProductCard key={hijab.id} hijab={hijab} matchPct={matchPct} />
         ))}
       </div>
 
       {products.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-stone-300 p-12 text-center text-stone-500">
-          No hijabs match your filters. Try widening the price range or clearing
-          a filter.
+        <div className="rounded-3xl border border-dashed border-stone-300 bg-white/60 p-12 text-center text-stone-500">
+          <p className="text-2xl">🧕</p>
+          <p className="mt-3">
+            No hijabs found matching your selected filters. Try adjusting your
+            filters or price range.
+          </p>
         </div>
       )}
 

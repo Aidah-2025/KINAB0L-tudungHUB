@@ -9,3 +9,45 @@ body {
   background: var(--background);
   color: var(--foreground);
 }
+
+/* Dual-thumb price range slider: track is drawn in page.tsx, so hide native tracks
+   and keep both thumbs clickable (the later input in DOM order wins on overlap). */
+.range-thumb {
+  height: 24px;
+}
+.range-thumb::-webkit-slider-runnable-track {
+  height: 24px;
+  background: transparent;
+  border: none;
+}
+.range-thumb::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  height: 18px;
+  width: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #9f1239;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.range-thumb::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+.range-thumb::-moz-range-track {
+  height: 24px;
+  background: transparent;
+  border: none;
+}
+.range-thumb::-moz-range-thumb {
+  pointer-events: auto;
+  height: 18px;
+  width: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #9f1239;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
