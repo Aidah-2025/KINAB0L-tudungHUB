@@ -1,0 +1,16 @@
+export type Fabric = "Modal" | "Cotton" | "Chiffon" | "Heavy Chiffon";
+export type Cut = "Bawal" | "Shawl";
+export type Pattern = "Plain" | "Printed";
+
+export interface Hijab {
+  id: string;
+  brand: string;
+  name: string;
+  price_myr: number;
+  fabric: Fabric;
+  cut: Cut;
+  pattern: Pattern;
+  hex_color: string;
+  image_url: string;
+  redirect_url: string;
+}
