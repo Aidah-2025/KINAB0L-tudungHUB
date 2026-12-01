@@ -10,6 +10,7 @@ import Image from "next/image";
 
 const TYPES = ["Shawl", "Bawal", "Instant"] as const;
 const FABRICS = ["Modal", "Cotton", "Chiffon", "Satin", "Jersey"] as const;
+const PATTERNS = ["Plain", "Printed"] as const;
 
 const PRICE_MIN = 0;
 const PRICE_MAX = 150;
@@ -205,6 +206,7 @@ export default function Home() {
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [selectedFabrics, setSelectedFabrics] = useState<string[]>([]);
+  const [selectedPattern, setSelectedPattern] = useState<string | null>(null);
   const [priceSort, setPriceSort] = useState<PriceSort>("featured");
   const [priceRange, setPriceRange] = useState<[number, number]>([
     PRICE_MIN,
@@ -220,6 +222,7 @@ export default function Home() {
   const hasActiveFilters =
     selectedType !== null ||
     selectedFabrics.length > 0 ||
+    selectedPattern !== null ||
     priceSort !== "featured" ||
     minPrice > PRICE_MIN ||
     maxPrice < PRICE_MAX ||
@@ -228,6 +231,7 @@ export default function Home() {
   const clearAllFilters = () => {
     setSelectedType(null);
     setSelectedFabrics([]);
+    setSelectedPattern(null);
     setPriceSort("featured");
     setPriceRange([PRICE_MIN, PRICE_MAX]);
     setSelectedColor(null);
@@ -239,6 +243,8 @@ export default function Home() {
         (selectedType === null ||
           h.cut.toLowerCase() === selectedType.toLowerCase()) &&
         matchesFabric(h.fabric, selectedFabrics) &&
+        (selectedPattern === null ||
+          h.pattern.toLowerCase() === selectedPattern.toLowerCase()) &&
         h.price_myr >= minPrice &&
         h.price_myr <= maxPrice
     );
@@ -268,7 +274,7 @@ export default function Home() {
             )
           : undefined,
     }));
-  }, [selectedColor, selectedType, selectedFabrics, priceSort, minPrice, maxPrice]);
+  }, [selectedColor, selectedType, selectedFabrics, selectedPattern, priceSort, minPrice, maxPrice]);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -313,6 +319,23 @@ export default function Home() {
                     label={f}
                     active={selectedFabrics.includes(f)}
                     onClick={() => toggleFabric(f)}
+                  />
+                ))}
+              </div>
+            </div>
+            <div>
+              <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-widest text-stone-500">
+                Shop by Printed or Plain
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {PATTERNS.map((p) => (
+                  <Chip
+                    key={p}
+                    label={p}
+                    active={selectedPattern === p}
+                    onClick={() =>
+                      setSelectedPattern(selectedPattern === p ? null : p)
+                    }
                   />
                 ))}
               </div>
