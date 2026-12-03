@@ -8,6 +8,7 @@ import { colorDistance } from "@/lib/color";
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import TryOnModal from "@/components/TryOnModal";
+import CompareModal from "@/components/CompareModal";
 
 const TYPES = ["Shawl", "Bawal", "Instant"] as const;
 const FABRICS = ["Modal", "Cotton", "Chiffon", "Satin", "Jersey"] as const;
@@ -138,7 +139,19 @@ function PriceRangeSlider({
   );
 }
 
-function ProductCard({ hijab, matchPct, onTryOn }: { hijab: Hijab; matchPct?: number; onTryOn: (h: Hijab) => void }) {
+function ProductCard({
+  hijab,
+  matchPct,
+  onTryOn,
+  compareState,
+  onToggleCompare,
+}: {
+  hijab: Hijab;
+  matchPct?: number;
+  onTryOn: (h: Hijab) => void;
+  compareState: "none" | "slot-a" | "slot-b";
+  onToggleCompare: (h: Hijab) => void;
+}) {
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
       <div className="relative">
@@ -191,8 +204,20 @@ function ProductCard({ hijab, matchPct, onTryOn }: { hijab: Hijab; matchPct?: nu
         </p>
 
         <button
+          onClick={() => onToggleCompare(hijab)}
+          aria-pressed={compareState !== "none"}
+          className={`w-full rounded-full px-4 py-2 text-center text-sm font-medium transition ${
+            compareState !== "none"
+              ? "bg-emerald-700 text-white ring-1 ring-emerald-700 hover:bg-emerald-800"
+              : "text-stone-700 ring-1 ring-stone-300 hover:ring-stone-500"
+          }`}
+        >
+          {compareState !== "none" ? "✓ Selected" : "+ Compare"}
+        </button>
+
+        <button
           onClick={() => onTryOn(hijab)}
-          className="mt-auto w-full rounded-full bg-rose-700 px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-rose-800"
+          className="w-full rounded-full bg-rose-700 px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-rose-800"
         >
           ✨ Try On &amp; Style with ILMU
         </button>
@@ -221,6 +246,42 @@ export default function Home() {
     PRICE_MAX,
   ]);
   const [tryOnHijab, setTryOnHijab] = useState<Hijab | null>(null);
+  const [compareA, setCompareA] = useState<Hijab | null>(null);
+  const [compareB, setCompareB] = useState<Hijab | null>(null);
+  const [compareNotice, setCompareNotice] = useState<string | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
+
+  const compareCount = (compareA ? 1 : 0) + (compareB ? 1 : 0);
+
+  /** Toggle compare selection; max 2 slots, newest third pick replaces slot B. */
+  const toggleCompare = (h: Hijab) => {
+    setCompareNotice(null);
+    if (compareA?.id === h.id) {
+      setCompareA(compareB);
+      setCompareB(null);
+      return;
+    }
+    if (compareB?.id === h.id) {
+      setCompareB(null);
+      return;
+    }
+    if (!compareA) {
+      setCompareA(h);
+    } else if (!compareB) {
+      setCompareB(h);
+    } else {
+      setCompareB(h);
+      setCompareNotice(`${h.name} replaced ${compareB.name} in the compare list`);
+      window.clearTimeout(
+        (toggleCompare as unknown as { noticeTimer?: ReturnType<typeof setTimeout> }).noticeTimer
+      );
+      (toggleCompare as unknown as { noticeTimer?: ReturnType<typeof setTimeout> }).noticeTimer =
+        setTimeout(() => setCompareNotice(null), 3500);
+    }
+  };
+
+  const compareStateFor = (h: Hijab): "none" | "slot-a" | "slot-b" =>
+    compareA?.id === h.id ? "slot-a" : compareB?.id === h.id ? "slot-b" : "none";
 
   const toggleFabric = (fabric: string) =>
     setSelectedFabrics((list) =>
@@ -461,12 +522,91 @@ export default function Home() {
             hijab={hijab}
             matchPct={matchPct}
             onTryOn={setTryOnHijab}
+            compareState={compareStateFor(hijab)}
+            onToggleCompare={toggleCompare}
           />
         ))}
       </div>
 
       {tryOnHijab && (
         <TryOnModal hijab={tryOnHijab} onClose={() => setTryOnHijab(null)} />
+      )}
+
+      {compareOpen && compareA && compareB && (
+        <CompareModal
+          hijabA={compareA}
+          hijabB={compareB}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
+
+      {/* floating compare bar */}
+      {compareCount > 0 && !tryOnHijab && !compareOpen && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-2">
+              {[compareA, compareB].map((h, i) =>
+                h ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={h.id}
+                    src={h.image_url}
+                    alt={h.name}
+                    title={`${h.brand} ${h.name}`}
+                    className="h-11 w-11 rounded-lg object-cover ring-2"
+                    style={{ borderColor: h.hex_color, boxShadow: `0 0 0 2px ${h.hex_color}` }}
+                  />
+                ) : (
+                  <div
+                    key={`empty-${i}`}
+                    className="flex h-11 w-11 items-center justify-center rounded-lg border-2 border-dashed border-stone-300 text-[10px] font-semibold text-stone-400"
+                  >
+                    {i === 0 ? "A" : "B"}
+                  </div>
+                )
+              )}
+            </div>
+
+            <p className="text-sm text-stone-600">
+              {compareCount === 2 ? (
+                <>
+                  <span className="font-semibold text-stone-900">{compareA!.name}</span>
+                  <span className="mx-1 text-stone-400">vs</span>
+                  <span className="font-semibold text-stone-900">{compareB!.name}</span>
+                </>
+              ) : (
+                compareNotice ?? "Select 1 more hijab to compare"
+              )}
+            </p>
+
+            <div className="ml-auto flex items-center gap-2">
+              {compareNotice && (
+                <span className="hidden rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800 sm:inline">
+                  {compareNotice}
+                </span>
+              )}
+              <button
+                onClick={() => {
+                  setCompareA(null);
+                  setCompareB(null);
+                  setCompareNotice(null);
+                }}
+                className="rounded-full px-4 py-2 text-sm font-medium text-stone-600 ring-1 ring-stone-300 transition hover:ring-stone-500"
+              >
+                Clear
+              </button>
+              <button
+                onClick={() => compareCount === 2 && setCompareOpen(true)}
+                disabled={compareCount !== 2}
+                className="rounded-full bg-rose-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500"
+              >
+                {compareCount === 2
+                  ? "Compare Hijabs (2/2)"
+                  : `Select 1 more hijab (${compareCount}/2)`}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {products.length === 0 && (

@@ -3,91 +3,25 @@
 import type { Hijab } from "@/lib/types";
 import { useEffect, useRef, useState } from "react";
 
-export const OUTFIT_PRESETS = [
-  { label: "Champagne Satin Baju Kurung", hex: "#E7D8C0" },
-  { label: "Sage Green Kebaya Moden", hex: "#9CAF88" },
-  { label: "Casual Cream Linen Set", hex: "#F1EADD" },
-  { label: "Navy Office Blazer & Palazzo", hex: "#2B3A55" },
-] as const;
+import LookbookStudio, { OUTFIT_PRESETS } from "@/components/LookbookStudio";
 
 interface StyleResponse {
   styleMatchScore: number;
   drapingGuide: string[];
   colorHarmonyNote: string;
   completeLookSummary: string;
-}
-
-/** Human-friendly silhouette shorthand derived from the preset/input text. */
-function silhouetteFrom(outfit: string): "kurung" | "kebaya" | "blazer" | "casual" {
-  const s = outfit.toLowerCase();
-  if (s.includes("kurung")) return "kurung";
-  if (s.includes("kebaya")) return "kebaya";
-  if (s.includes("blazer") || s.includes("office") || s.includes("palazzo")) return "blazer";
-  return "casual";
-}
-
-function LivePreview({ hijab, outfitHex, outfitLabel }: { hijab: Hijab; outfitHex: string; outfitLabel: string }) {
-  const silhouette = silhouetteFrom(outfitLabel);
-
-  return (
-    <div className="relative overflow-hidden rounded-xl bg-gradient-to-b from-stone-100 to-stone-200 p-4">
-      <p className="mb-2 text-center text-[11px] font-medium uppercase tracking-wide text-stone-500">
-        Live Try-On Preview
-      </p>
-      <svg viewBox="0 0 220 200" className="mx-auto h-48 w-auto" role="img" aria-label="Outtry preview">
-        {/* body / outfit */}
-        <path
-          d={
-            silhouette === "blazer"
-              ? "M60 120 L75 70 Q110 60 145 70 L160 120 L150 190 L70 190 Z"
-              : silhouette === "kebaya"
-                ? "M70 115 L80 72 Q110 62 140 72 L150 115 L144 190 L76 190 Z"
-                : "M55 125 L72 72 Q110 62 148 72 L165 125 L155 190 L65 190 Z"
-          }
-          fill={outfitHex}
-          stroke="rgba(0,0,0,0.12)"
-          strokeWidth="1.5"
-        />
-        {/* head */}
-        <circle cx="110" cy="38" r="20" fill="#E8C9A8" />
-        {/* hijab drape: outer shell + falling drape over shoulders */}
-        <path
-          d="M110 8 C 86 8 82 34 88 48 C 92 58 96 62 96 72 L124 72 C 124 62 128 58 132 48 C 138 34 134 8 110 8 Z"
-          fill={hijab.hex_color}
-        />
-        <path
-          d="M96 66 C 84 76 74 90 70 108 L92 104 C 96 90 100 80 104 72 Z"
-          fill={hijab.hex_color}
-          opacity="0.92"
-        />
-        <path
-          d="M124 66 C 136 76 146 90 150 108 L128 104 C 124 90 120 80 116 72 Z"
-          fill={hijab.hex_color}
-          opacity="0.85"
-        />
-        {/* drape highlight */}
-        <path
-          d="M104 14 C 96 22 94 36 100 50"
-          stroke="#ffffff"
-          strokeOpacity="0.35"
-          strokeWidth="3"
-          fill="none"
-          strokeLinecap="round"
-        />
-      </svg>
-      <p className="mt-1 text-center text-xs text-stone-600">{outfitLabel}</p>
-      <div className="mt-2 flex items-center justify-center gap-2">
-        <span
-          className="h-4 w-4 rounded-full ring-1 ring-stone-300"
-          style={{ backgroundColor: hijab.hex_color }}
-        />
-        <span
-          className="h-4 w-4 rounded-full ring-1 ring-stone-300"
-          style={{ backgroundColor: outfitHex }}
-        />
-      </div>
-    </div>
-  );
+  topItem?: {
+    label?: string;
+    searchQuery?: string;
+    colorHex?: string;
+    imageUrl?: string | null;
+  } | null;
+  bottomItem?: {
+    label?: string;
+    searchQuery?: string;
+    colorHex?: string;
+    imageUrl?: string | null;
+  } | null;
 }
 
 function ScoreRing({ score }: { score: number }) {
@@ -122,7 +56,6 @@ export default function TryOnModal({
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const activeHex = OUTFIT_PRESETS.find((p) => p.label === outfit)?.hex ?? "#C9B8A8";
 
   async function fetchStyle(outfitText: string) {
     setLoading(true);
@@ -132,7 +65,10 @@ export default function TryOnModal({
       const res = await fetch("/api/try-on", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hijab, outfit: outfitText }),
+        body: JSON.stringify({
+          hijab: { ...hijab, image_url: hijab.image_url },
+          outfit: outfitText,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Something went wrong.");
@@ -151,6 +87,8 @@ export default function TryOnModal({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  const previewLabel = custom.trim() ? `${outfit} — ${custom.trim()}` : outfit;
 
   return (
     <div
@@ -186,11 +124,7 @@ export default function TryOnModal({
         <div className="grid gap-5 md:grid-cols-2">
           {/* LEFT: preview + outfit selection */}
           <div className="space-y-4">
-            <LivePreview
-              hijab={hijab}
-              outfitHex={activeHex}
-              outfitLabel={custom.trim() ? `${outfit} · ${custom.trim()}` : outfit}
-            />
+            <LookbookStudio hijab={hijab} outfitLabel={previewLabel} style={style} />
 
             <div>
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-600">
