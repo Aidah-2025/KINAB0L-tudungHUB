@@ -32,7 +32,7 @@ function matchesFabric(productFabric: string, selected: string[]): boolean {
 }
 
 /** Palette drawn from the catalog itself, plus neutral pickers everyone looks for. */
-const SWATCHES = Array.from(
+const RAW_SWATCHES = Array.from(
   new Map(
     [
       ...hijabs.map((h) => h.hex_color),
@@ -44,6 +44,132 @@ const SWATCHES = Array.from(
     ].map((hex) => [hex.toUpperCase(), hex])
   ).values()
 );
+
+/** Convert "#RRGGBB" to HSL (h in degrees 0-360, s & l in 0-1). */
+function hexToHslValues(hex: string): { h: number; s: number; l: number } {
+  const clean = hex.replace("#", "");
+  const full =
+    clean.length === 3
+      ? clean.split("").map((ch) => ch + ch).join("")
+      : clean;
+  const num = parseInt(full, 16);
+  const r = ((num >> 16) & 255) / 255;
+  const g = ((num >> 8) & 255) / 255;
+  const b = (num & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+  else if (max === g) h = ((b - r) / d + 2) / 6;
+  else h = ((r - g) / d + 4) / 6;
+  return { h: h * 360, s, l };
+}
+
+/** Euclidean RGB distance between two hex colors. */
+function rgbDist(a: string, b: string): number {
+  const pa = parseInt(a.replace("#", ""), 16);
+  const pb = parseInt(b.replace("#", ""), 16);
+  const dr = ((pa >> 16) & 255) - ((pb >> 16) & 255);
+  const dg = ((pa >> 8) & 255) - ((pb >> 8) & 255);
+  const db = (pa & 255) - (pb & 255);
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+export type ColorFamily =
+  | "all"
+  | "neutrals"
+  | "nudes"
+  | "pinks"
+  | "reds"
+  | "greens"
+  | "blues";
+
+const COLOR_FAMILIES: { key: ColorFamily; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "neutrals", label: "Neutrals & Black" },
+  { key: "nudes", label: "Nudes & Earth" },
+  { key: "pinks", label: "Pinks & Mauves" },
+  { key: "reds", label: "Reds & Maroon" },
+  { key: "greens", label: "Greens" },
+  { key: "blues", label: "Blues & Purples" },
+];
+
+/** Classify a hex into a color family via HSL. */
+function classifyFamily(hex: string): Exclude<ColorFamily, "all"> {
+  const { h, s, l } = hexToHslValues(hex);
+  if (s < 0.12 || l < 0.09 || l > 0.94) return "neutrals";
+  // near-whites and near-blacks read as neutral even when HSL saturation is inflated
+  if ((l > 0.9 || l < 0.12) && s < 0.5) return "neutrals";
+  // warm earthy browns: orange-yellow hue, low saturation or low lightness
+  if (h >= 20 && h < 70 && (s < 0.55 || l < 0.45)) return "nudes";
+  if (h < 15 || h >= 345) return "reds";
+  if (h < 45) return "nudes"; // orange/terracotta
+  if (h < 70) return "nudes"; // yellow-gold
+  if (h < 175) return "greens";
+  if (h < 200) return "blues"; // teal/cyan
+  if (h < 265) return "blues";
+  if (h < 300) return "pinks"; // purple/violet-mauve
+  if (h < 345) return "pinks"; // magenta/pink
+  return "reds";
+}
+
+/** Dedupe near-identical shades (RGB distance ≤ 24) and sort by hue then lightness. */
+const SWATCHES = (() => {
+  const unique: string[] = [];
+  for (const hex of RAW_SWATCHES) {
+    if (!unique.some((u) => rgbDist(u, hex) <= 24)) unique.push(hex);
+  }
+  return unique.sort((a, b) => {
+    const ha = hexToHslValues(a);
+    const hb = hexToHslValues(b);
+    // grays first (s ~ 0) sorted by lightness, then chromatics by hue, then lightness
+    if (ha.s < 0.1 && hb.s < 0.1) return ha.l - hb.l;
+    if (ha.s < 0.1) return -1;
+    if (hb.s < 0.1) return 1;
+    return ha.h - hb.h || ha.l - hb.l;
+  });
+})();
+
+/** Human-friendly shade name for the active status label. */
+function shadeName(hex: string): string {
+  const { h, s, l } = hexToHslValues(hex);
+  if (s < 0.12) {
+    if (l < 0.12) return "Black";
+    if (l > 0.9) return "White";
+    if (l > 0.72) return "Ivory";
+    if (l > 0.5) return "Light Grey";
+    if (l > 0.28) return "Charcoal";
+    return "Deep Charcoal";
+  }
+  const hueNames: [number, string][] = [
+    [15, "Red"],
+    [40, "Terracotta"],
+    [65, "Gold"],
+    [90, "Olive Sage"],
+    [150, "Emerald"],
+    [185, "Teal"],
+    [225, "Blue"],
+    [255, "Navy"],
+    [285, "Purple"],
+    [315, "Mauve"],
+    [345, "Pink"],
+    [360, "Red"],
+  ];
+  const base = hueNames.find(([max]) => h < max)?.[1] ?? "Red";
+  const tones: [number, string][] = [
+    [0.25, "Deep"],
+    [0.45, "Dark"],
+    [0.62, ""],
+    [0.8, "Soft"],
+    [1.01, "Pastel"],
+  ];
+  const tone = tones.find(([max]) => l < max)?.[1] ?? "";
+  return tone ? `${tone} ${base}` : base;
+}
 
 /** Styled fabric-drape SVG tinted with the hijab's color, used if the photo fails to load. */
 function drapeFallback(hex: string): string {
@@ -246,6 +372,8 @@ export default function Home() {
     PRICE_MAX,
   ]);
   const [tryOnHijab, setTryOnHijab] = useState<Hijab | null>(null);
+  const [colorFamily, setColorFamily] = useState<ColorFamily>("all");
+  const [customColor, setCustomColor] = useState<string | null>(null);
   const [compareA, setCompareA] = useState<Hijab | null>(null);
   const [compareB, setCompareB] = useState<Hijab | null>(null);
   const [compareNotice, setCompareNotice] = useState<string | null>(null);
@@ -298,15 +426,6 @@ export default function Home() {
     maxPrice < PRICE_MAX ||
     selectedColor !== null;
 
-  const clearAllFilters = () => {
-    setSelectedType(null);
-    setSelectedFabrics([]);
-    setSelectedPattern(null);
-    setPriceSort("featured");
-    setPriceRange([PRICE_MIN, PRICE_MAX]);
-    setSelectedColor(null);
-  };
-
   const products = useMemo(() => {
     let list: Hijab[] = hijabs.filter(
       (h) =>
@@ -330,6 +449,20 @@ export default function Home() {
           colorDistance(a.hex_color, reference) -
           colorDistance(b.hex_color, reference)
       );
+    } else if (customColor) {
+      // custom outfit color from the color-wheel picker
+      list = [...list].sort(
+        (a, b) =>
+          colorDistance(a.hex_color, customColor) -
+          colorDistance(b.hex_color, customColor)
+      );
+    } else if (colorFamily !== "all") {
+      // prioritize hijabs in the selected family, keeping their relative order
+      list = [...list].sort((a, b) => {
+        const aIn = classifyFamily(a.hex_color) === colorFamily ? 0 : 1;
+        const bIn = classifyFamily(b.hex_color) === colorFamily ? 0 : 1;
+        return aIn - bIn;
+      });
     }
 
     return list.map((h) => ({
@@ -344,7 +477,26 @@ export default function Home() {
             )
           : undefined,
     }));
-  }, [selectedColor, selectedType, selectedFabrics, selectedPattern, priceSort, minPrice, maxPrice]);
+  }, [selectedColor, customColor, colorFamily, selectedType, selectedFabrics, selectedPattern, priceSort, minPrice, maxPrice]);
+
+  /** Swatches visible in the picker, honoring the active family filter. */
+  const visibleSwatches = useMemo(
+    () =>
+      colorFamily === "all"
+        ? SWATCHES
+        : SWATCHES.filter((hex) => classifyFamily(hex) === colorFamily),
+    [colorFamily]
+  );
+
+  const clearAllFilters = () => {
+    setSelectedType(null);
+    setSelectedFabrics([]);
+    setSelectedPattern(null);
+    setPriceSort("featured");
+    setPriceRange([PRICE_MIN, PRICE_MAX]);
+    setSelectedColor(null);
+    setColorFamily("all");
+  };
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -479,26 +631,79 @@ export default function Home() {
       </section>
 
       <section className="mb-8 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-200 sm:p-6">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-500">
             Pick a color
           </h2>
-          {selectedColor && (
+          {colorFamily !== "all" && (
             <button
-              onClick={() => setSelectedColor(null)}
-              className="text-xs font-medium text-rose-700 hover:underline"
+              onClick={() => setColorFamily("all")}
+              className="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-100"
             >
-              Clear selection
+              Reset ✕
             </button>
           )}
         </div>
-        <div className="flex flex-wrap gap-3">
-          {SWATCHES.map((hex) => (
+
+        {/* color family filter pills */}
+        <div className="mb-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {COLOR_FAMILIES.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => setColorFamily(f.key)}
+              aria-pressed={colorFamily === f.key}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium ring-1 transition ${
+                colorFamily === f.key
+                  ? "bg-stone-900 text-white ring-stone-900"
+                  : "bg-white text-stone-600 ring-stone-300 hover:ring-stone-500"
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        {/* swatch row: custom picker + hue-sorted, deduped shades */}
+        <div className="flex flex-wrap items-center gap-3">
+          {/* custom outfit color picker */}
+          <label
+            title="Pick any custom outfit color to sort hijabs by closest shade"
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full ring-2 ring-stone-900 transition hover:scale-110"
+            style={{
+              background:
+                "conic-gradient(#ef4444, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)",
+            }}
+          >
+            <span
+              className="pointer-events-none flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-[10px] font-bold text-stone-700"
+              style={
+                customColor ? { backgroundColor: customColor, color: "transparent" } : undefined
+              }
+            >
+              +
+            </span>
+            <input
+              type="color"
+              aria-label="Pick a custom outfit color"
+              value={customColor ?? "#c9b8a8"}
+              onChange={(e) => {
+                setCustomColor(e.target.value.toUpperCase());
+                setSelectedColor(null);
+              }}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </label>
+
+          {visibleSwatches.map((hex) => (
             <button
               key={hex}
               title={hex}
               aria-label={`Sort by color ${hex}`}
-              onClick={() => setSelectedColor(hex === selectedColor ? null : hex)}
+              aria-pressed={selectedColor === hex}
+              onClick={() => {
+                setSelectedColor(hex === selectedColor ? null : hex);
+                setCustomColor(null);
+              }}
               className={`h-10 w-10 rounded-full ring-2 transition hover:scale-110 ${
                 selectedColor === hex
                   ? "scale-110 ring-stone-900"
@@ -508,10 +713,56 @@ export default function Home() {
             />
           ))}
         </div>
-        <p className="mt-3 text-xs text-stone-500">
-          {selectedColor
-            ? `Showing closest matches to ${selectedColor}.`
-            : "Tap a swatch to sort products by closest color match."}
+
+        {/* active status label */}
+        <p className="mt-4 text-xs text-stone-500">
+          {selectedColor ? (
+            <>
+              Sorting by closest match to{" "}
+              <span className="font-semibold text-stone-700">
+                {shadeName(selectedColor)} ({selectedColor})
+              </span>
+              .{" "}
+              <button
+                onClick={() => setSelectedColor(null)}
+                className="font-medium text-rose-700 hover:underline"
+              >
+                Clear filter
+              </button>
+            </>
+          ) : customColor ? (
+            <>
+              Sorting by closest match to your outfit color{" "}
+              <span className="font-semibold text-stone-700">
+                ({customColor})
+              </span>
+              .{" "}
+              <button
+                onClick={() => setCustomColor(null)}
+                className="font-medium text-rose-700 hover:underline"
+              >
+                Clear filter
+              </button>
+            </>
+          ) : colorFamily !== "all" ? (
+            <>
+              Showing{" "}
+              <span className="font-semibold text-stone-700">
+                {
+                  COLOR_FAMILIES.find((f) => f.key === colorFamily)?.label
+                }
+              </span>{" "}
+              shades ({visibleSwatches.length}).{" "}
+              <button
+                onClick={() => setColorFamily("all")}
+                className="font-medium text-rose-700 hover:underline"
+              >
+                Reset
+              </button>
+            </>
+          ) : (
+            "Tap a swatch to sort products by closest color match, or use + Match Outfit for a custom shade."
+          )}
         </p>
       </section>
 
