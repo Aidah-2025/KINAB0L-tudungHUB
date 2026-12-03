@@ -7,6 +7,7 @@ const hijabs = rawHijabs as Hijab[];
 import { colorDistance } from "@/lib/color";
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import TryOnModal from "@/components/TryOnModal";
 
 const TYPES = ["Shawl", "Bawal", "Instant"] as const;
 const FABRICS = ["Modal", "Cotton", "Chiffon", "Satin", "Jersey"] as const;
@@ -137,7 +138,7 @@ function PriceRangeSlider({
   );
 }
 
-function ProductCard({ hijab, matchPct }: { hijab: Hijab; matchPct?: number }) {
+function ProductCard({ hijab, matchPct, onTryOn }: { hijab: Hijab; matchPct?: number; onTryOn: (h: Hijab) => void }) {
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
       <div className="relative">
@@ -189,11 +190,18 @@ function ProductCard({ hijab, matchPct }: { hijab: Hijab; matchPct?: number }) {
           {hijab.fabric} · {hijab.cut} · {hijab.pattern}
         </p>
 
+        <button
+          onClick={() => onTryOn(hijab)}
+          className="mt-auto w-full rounded-full bg-rose-700 px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-rose-800"
+        >
+          ✨ Try On &amp; Style with ILMU
+        </button>
+
         <a
           href={hijab.redirect_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-auto block rounded-full bg-stone-900 px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-rose-700"
+          className="block rounded-full ring-1 ring-stone-900 px-4 py-2 text-center text-sm font-medium text-stone-900 transition hover:bg-stone-900 hover:text-white"
         >
           Buy at {hijab.brand} ↗
         </a>
@@ -212,6 +220,7 @@ export default function Home() {
     PRICE_MIN,
     PRICE_MAX,
   ]);
+  const [tryOnHijab, setTryOnHijab] = useState<Hijab | null>(null);
 
   const toggleFabric = (fabric: string) =>
     setSelectedFabrics((list) =>
@@ -447,9 +456,18 @@ export default function Home() {
 
       <div className="grid grid-cols-1 gap-5 transition-all duration-300 sm:grid-cols-2 lg:grid-cols-4">
         {products.map(({ hijab, matchPct }) => (
-          <ProductCard key={hijab.id} hijab={hijab} matchPct={matchPct} />
+          <ProductCard
+            key={hijab.id}
+            hijab={hijab}
+            matchPct={matchPct}
+            onTryOn={setTryOnHijab}
+          />
         ))}
       </div>
+
+      {tryOnHijab && (
+        <TryOnModal hijab={tryOnHijab} onClose={() => setTryOnHijab(null)} />
+      )}
 
       {products.length === 0 && (
         <div className="rounded-3xl border border-dashed border-stone-300 bg-white/60 p-12 text-center text-stone-500">
