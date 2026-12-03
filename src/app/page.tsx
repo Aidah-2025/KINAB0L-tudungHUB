@@ -154,31 +154,31 @@ function ProductCard({
 }) {
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
-      <div className="relative">
+      <div className="relative aspect-[4/5] w-full bg-[#EAE7E1]">
         <Image
           src={hijab.image_url}
           alt={`${hijab.brand} ${hijab.name}`}
           width={800}
-          height={600}
+          height={1000}
           onError={(e) => {
             const img = e.currentTarget;
             if (img.dataset.fallback) return;
             img.dataset.fallback = "1";
             img.src = drapeFallback(hijab.hex_color);
           }}
-          className="h-44 w-full object-cover"
+          className="h-full w-full object-contain"
         />
         <span
-          className="absolute bottom-3 right-3 h-8 w-8 rounded-full ring-2 ring-white shadow-md"
+          className="absolute bottom-3 right-3 z-10 h-8 w-8 rounded-full bg-white/70 ring-2 ring-white shadow-md backdrop-blur-sm"
           style={{ backgroundColor: hijab.hex_color }}
           title={hijab.hex_color}
         />
         {matchPct !== undefined && (
-          <span className="absolute left-3 top-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">
+          <span className="absolute left-3 top-3 z-10 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">
             {matchPct}% color match
           </span>
         )}
-        <span className="absolute bottom-3 left-3 rounded-full bg-white/85 px-2.5 py-1 text-xs font-medium text-stone-700">
+        <span className="absolute bottom-3 left-3 z-10 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-stone-700 shadow-sm backdrop-blur-sm">
           RM{hijab.price_myr.toFixed(2)}
         </span>
       </div>
