@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import TryOnModal from "@/components/TryOnModal";
 import CompareModal from "@/components/CompareModal";
+import MatchBaju from "@/components/MatchBaju";
 
 const TYPES = ["Shawl", "Bawal", "Instant"] as const;
 const FABRICS = ["Modal", "Cotton", "Chiffon", "Satin", "Jersey"] as const;
@@ -275,7 +276,7 @@ function ProductCard({
   hijab: Hijab;
   matchPct?: number;
   onTryOn: (h: Hijab) => void;
-  compareState: "none" | "slot-a" | "slot-b";
+  compareState: "none" | "slot-a" | "slot-b" | "favourite";
   onToggleCompare: (h: Hijab) => void;
 }) {
   return (
@@ -333,12 +334,18 @@ function ProductCard({
           onClick={() => onToggleCompare(hijab)}
           aria-pressed={compareState !== "none"}
           className={`w-full rounded-full px-4 py-2 text-center text-sm font-medium transition ${
-            compareState !== "none"
-              ? "bg-emerald-700 text-white ring-1 ring-emerald-700 hover:bg-emerald-800"
-              : "text-stone-700 ring-1 ring-stone-300 hover:ring-stone-500"
+            compareState === "favourite"
+              ? "bg-amber-400 text-stone-900 ring-1 ring-amber-500 hover:bg-amber-500"
+              : compareState !== "none"
+                ? "bg-emerald-700 text-white ring-1 ring-emerald-700 hover:bg-emerald-800"
+                : "text-stone-700 ring-1 ring-stone-300 hover:ring-stone-500"
           }`}
         >
-          {compareState !== "none" ? "✓ Selected" : "+ Compare"}
+          {compareState === "favourite"
+            ? "★ Favourite"
+            : compareState !== "none"
+              ? "✓ Selected"
+              : "+ Compare"}
         </button>
 
         <button
@@ -374,16 +381,32 @@ export default function Home() {
   const [tryOnHijab, setTryOnHijab] = useState<Hijab | null>(null);
   const [colorFamily, setColorFamily] = useState<ColorFamily>("all");
   const [customColor, setCustomColor] = useState<string | null>(null);
+  const [bajuColor, setBajuColor] = useState<string | null>(null);
   const [compareA, setCompareA] = useState<Hijab | null>(null);
   const [compareB, setCompareB] = useState<Hijab | null>(null);
   const [compareNotice, setCompareNotice] = useState<string | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
+  /** Locked favourite from the comparison modal's "★ Pick as Favourite". */
+  const [favourite, setFavourite] = useState<Hijab | null>(null);
 
   const compareCount = (compareA ? 1 : 0) + (compareB ? 1 : 0);
 
-  /** Toggle compare selection; max 2 slots, newest third pick replaces slot B. */
+  /**
+   * Toggle compare selection. When a favourite is locked, any new pick is
+   * paired against it immediately (favourite = slot A, new pick = slot B).
+   */
   const toggleCompare = (h: Hijab) => {
     setCompareNotice(null);
+    if (favourite) {
+      if (favourite.id === h.id) {
+        setCompareA(null);
+        setCompareB(null);
+        return;
+      }
+      setCompareA(favourite);
+      setCompareB(h);
+      return;
+    }
     if (compareA?.id === h.id) {
       setCompareA(compareB);
       setCompareB(null);
@@ -408,8 +431,23 @@ export default function Home() {
     }
   };
 
-  const compareStateFor = (h: Hijab): "none" | "slot-a" | "slot-b" =>
-    compareA?.id === h.id ? "slot-a" : compareB?.id === h.id ? "slot-b" : "none";
+  /** Called by CompareModal when the user picks a favourite. */
+  const pickFavourite = (h: Hijab) => {
+    setFavourite(h);
+    setCompareA(h);
+    setCompareB(null);
+    setCompareOpen(false);
+    setCompareNotice(null);
+  };
+
+  const compareStateFor = (h: Hijab): "none" | "slot-a" | "slot-b" | "favourite" =>
+    favourite?.id === h.id
+      ? "favourite"
+      : compareA?.id === h.id
+        ? "slot-a"
+        : compareB?.id === h.id
+          ? "slot-b"
+          : "none";
 
   const toggleFabric = (fabric: string) =>
     setSelectedFabrics((list) =>
@@ -456,6 +494,13 @@ export default function Home() {
           colorDistance(a.hex_color, customColor) -
           colorDistance(b.hex_color, customColor)
       );
+    } else if (bajuColor) {
+      // color extracted from the user's uploaded baju photo
+      list = [...list].sort(
+        (a, b) =>
+          colorDistance(a.hex_color, bajuColor) -
+          colorDistance(b.hex_color, bajuColor)
+      );
     } else if (colorFamily !== "all") {
       // prioritize hijabs in the selected family, keeping their relative order
       list = [...list].sort((a, b) => {
@@ -477,7 +522,7 @@ export default function Home() {
             )
           : undefined,
     }));
-  }, [selectedColor, customColor, colorFamily, selectedType, selectedFabrics, selectedPattern, priceSort, minPrice, maxPrice]);
+  }, [selectedColor, customColor, bajuColor, colorFamily, selectedType, selectedFabrics, selectedPattern, priceSort, minPrice, maxPrice]);
 
   /** Swatches visible in the picker, honoring the active family filter. */
   const visibleSwatches = useMemo(
@@ -730,6 +775,18 @@ export default function Home() {
                 Clear filter
               </button>
             </>
+          ) : bajuColor ? (
+            <>
+              Sorting by closest match to your baju{" "}
+              <span className="font-semibold text-stone-700">({bajuColor})</span>
+              .{" "}
+              <button
+                onClick={() => setBajuColor(null)}
+                className="font-medium text-rose-700 hover:underline"
+              >
+                Clear filter
+              </button>
+            </>
           ) : customColor ? (
             <>
               Sorting by closest match to your outfit color{" "}
@@ -764,6 +821,15 @@ export default function Home() {
             "Tap a swatch to sort products by closest color match, or use + Match Outfit for a custom shade."
           )}
         </p>
+
+        {/* Match My Baju — photo color extractor */}
+        <MatchBaju
+          onSelectColor={(hex) => {
+            setBajuColor(hex);
+            setSelectedColor(null);
+            setCustomColor(null);
+          }}
+        />
       </section>
 
       <div className="grid grid-cols-1 gap-5 transition-all duration-300 sm:grid-cols-2 lg:grid-cols-4">
@@ -787,12 +853,13 @@ export default function Home() {
         <CompareModal
           hijabA={compareA}
           hijabB={compareB}
+          onPickFavourite={pickFavourite}
           onClose={() => setCompareOpen(false)}
         />
       )}
 
       {/* floating compare bar */}
-      {compareCount > 0 && !tryOnHijab && !compareOpen && (
+      {(compareCount > 0 || favourite) && !tryOnHijab && !compareOpen && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
             <div className="flex items-center gap-2">
@@ -819,7 +886,16 @@ export default function Home() {
             </div>
 
             <p className="text-sm text-stone-600">
-              {compareCount === 2 ? (
+              {favourite ? (
+                <>
+                  <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-300">
+                    ★ Favourite: {favourite.name}
+                  </span>
+                  {compareCount === 2
+                    ? "ready to compare against your favourite"
+                    : "Select 1 more hijab to compare against your favourite"}
+                </>
+              ) : compareCount === 2 ? (
                 <>
                   <span className="font-semibold text-stone-900">{compareA!.name}</span>
                   <span className="mx-1 text-stone-400">vs</span>
@@ -836,10 +912,24 @@ export default function Home() {
                   {compareNotice}
                 </span>
               )}
+              {favourite && (
+                <button
+                  onClick={() => {
+                    // clear pairing but keep the favourite locked
+                    setCompareA(favourite);
+                    setCompareB(null);
+                    setCompareNotice(null);
+                  }}
+                  className="rounded-full px-4 py-2 text-sm font-medium text-amber-900 ring-1 ring-amber-300 transition hover:ring-amber-500"
+                >
+                  Change Favourite
+                </button>
+              )}
               <button
                 onClick={() => {
                   setCompareA(null);
                   setCompareB(null);
+                  setFavourite(null);
                   setCompareNotice(null);
                 }}
                 className="rounded-full px-4 py-2 text-sm font-medium text-stone-600 ring-1 ring-stone-300 transition hover:ring-stone-500"

@@ -68,10 +68,12 @@ function PriceTag({ hijab, isLower }: { hijab: Hijab; isLower: boolean }) {
 export default function CompareModal({
   hijabA,
   hijabB,
+  onPickFavourite,
   onClose,
 }: {
   hijabA: Hijab;
   hijabB: Hijab;
+  onPickFavourite: (h: Hijab) => void;
   onClose: () => void;
 }) {
   const [occasion, setOccasion] = useState("");
@@ -155,6 +157,12 @@ export default function CompareModal({
       >
         Buy at {h.brand} ↗
       </a>
+      <button
+        onClick={() => onPickFavourite(h)}
+        className="block w-full rounded-full bg-amber-400 px-4 py-2 text-center text-sm font-semibold text-stone-900 ring-1 ring-amber-500 transition hover:bg-amber-500"
+      >
+        ★ Pick as Favourite
+      </button>
     </div>
   );
 
