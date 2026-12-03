@@ -1,4 +1,4 @@
-export type Fabric = "Modal" | "Cotton" | "Chiffon" | "Heavy Chiffon" | "Satin";
+export type Fabric = "Modal" | "Cotton" | "Chiffon" | "Heavy Chiffon" | "Satin" | "Jersey";
 export type Cut = "Bawal" | "Shawl" | "Instant";
 export type Pattern = "Plain" | "Printed";
 
