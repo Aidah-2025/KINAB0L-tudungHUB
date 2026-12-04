@@ -286,7 +286,7 @@ function ProductCard({
 }) {
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200 transition duration-300 hover:-translate-y-1 hover:shadow-lg">
-      <div className="relative aspect-[4/5] w-full bg-[#EAE7E1]">
+      <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#EAE7E1]">
         <Image
           src={hijab.image_url}
           alt={`${hijab.brand} ${hijab.name}`}
@@ -298,7 +298,7 @@ function ProductCard({
             img.dataset.fallback = "1";
             img.src = drapeFallback(hijab.hex_color);
           }}
-          className="h-full w-full object-contain"
+          className="h-full w-full object-cover object-top"
         />
         <span
           className="absolute bottom-3 right-3 z-10 h-8 w-8 rounded-full bg-white/70 ring-2 ring-white shadow-md backdrop-blur-sm"

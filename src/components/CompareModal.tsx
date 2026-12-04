@@ -136,12 +136,12 @@ export default function CompareModal({
 
   const col = (h: Hijab, isLower: boolean) => (
     <div className="flex flex-col gap-3">
-      <div className="relative overflow-hidden rounded-xl">
+      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#EAE7E1]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={h.image_url}
           alt={`${h.brand} ${h.name}`}
-          className="h-44 w-full object-cover"
+          className="h-full w-full object-cover object-top"
           onError={(e) => {
             const img = e.currentTarget;
             if (img.dataset.fallback) return;
