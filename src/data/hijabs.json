@@ -314,7 +314,7 @@
   {
     "id": "naelofar-27",
     "brand": "Naelofar",
-    "name": "Chérie Square",
+    "name": "Ch\u00e9rie Square",
     "price_myr": 99.9,
     "fabric": "Satin",
     "cut": "Bawal",
@@ -382,66 +382,6 @@
     "hex_color": "#42516B",
     "image_url": "https://my.naelofar.com/pub/media/catalog/product/cache/cf1d20e07f9bdded86d640470f2c84b7/N/1/N10108554120729_3.jpg",
     "redirect_url": "https://my.naelofar.com/basic/naelofar-x-lizza-creations-le-shawl-all"
-  },
-  {
-    "id": "duck-01",
-    "brand": "dUCk",
-    "name": "Satility Satin Shawl",
-    "price_myr": 49.9,
-    "fabric": "Chiffon",
-    "cut": "Shawl",
-    "pattern": "Plain",
-    "hex_color": "#E8C4C4",
-    "image_url": "https://images.pexels.com/photos/4056535/pexels-photo-4056535.jpeg?w=800",
-    "redirect_url": "https://www.duck.id/collections/shawls"
-  },
-  {
-    "id": "duck-02",
-    "brand": "dUCk",
-    "name": "Lovers Chiffon in Ivory",
-    "price_myr": 42.0,
-    "fabric": "Chiffon",
-    "cut": "Shawl",
-    "pattern": "Plain",
-    "hex_color": "#F5EFE0",
-    "image_url": "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800&q=80",
-    "redirect_url": "https://www.duck.id/collections/chiffon"
-  },
-  {
-    "id": "duck-03",
-    "brand": "dUCk",
-    "name": "Oyen Printed Bawal",
-    "price_myr": 35.9,
-    "fabric": "Cotton",
-    "cut": "Bawal",
-    "pattern": "Printed",
-    "hex_color": "#D9A648",
-    "image_url": "https://images.unsplash.com/photo-1581044777550-4cfa60707c03?w=800&q=80",
-    "redirect_url": "https://www.duck.id/collections/square"
-  },
-  {
-    "id": "duck-04",
-    "brand": "dUCk",
-    "name": "The dUCk Brand Heavier Chiffon",
-    "price_myr": 55.0,
-    "fabric": "Heavy Chiffon",
-    "cut": "Shawl",
-    "pattern": "Plain",
-    "hex_color": "#5E2750",
-    "image_url": "https://images.pexels.com/photos/5875863/pexels-photo-5875863.jpeg?w=800",
-    "redirect_url": "https://www.duck.id/collections/heavy-chiffon"
-  },
-  {
-    "id": "duck-05",
-    "brand": "dUCk",
-    "name": "Kaler Kotak Bawal",
-    "price_myr": 28.0,
-    "fabric": "Cotton",
-    "cut": "Bawal",
-    "pattern": "Plain",
-    "hex_color": "#2E4B45",
-    "image_url": "https://images.unsplash.com/photo-1520962880247-cfaf541c8724?w=800&q=80",
-    "redirect_url": "https://www.duck.id/collections/square"
   },
   {
     "id": "tudungpeople-01",

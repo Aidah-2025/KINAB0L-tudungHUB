@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@theme {
+  --font-script: var(--font-script), "Great Vibes", cursive;
+}
+
 :root {
   --background: #faf7f2;
   --foreground: #1c1917;
