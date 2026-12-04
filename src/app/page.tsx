@@ -5,7 +5,7 @@ import type { Hijab } from "@/lib/types";
 
 const baseHijabs = rawHijabs as Hijab[];
 import { colorDistance } from "@/lib/color";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import CompareModal from "@/components/CompareModal";
 import MatchBaju from "@/components/MatchBaju";
@@ -392,33 +392,9 @@ export default function Home() {
   const [favourite, setFavourite] = useState<Hijab | null>(null);
   const [skinProfile, setSkinProfile] = useState<SkinProfile | null>(null);
   const [skinSort, setSkinSort] = useState(false);
-  // catalog = static seed + TudungPeople fetched server-side at load
-  const [tpItems, setTpItems] = useState<Hijab[]>([]);
-  const hijabs = useMemo(() => [...baseHijabs, ...tpItems], [tpItems]);
-
-  // fetch TudungPeople listings (live store with static fallback)
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/tudungpeople")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.items?.length) {
-          setTpItems(
-            (data.items as Hijab[]).map((it) => ({
-              ...it,
-              // the compare modal + cards read redirect_url for "Buy at"
-              redirect_url: it.buy_url ?? it.redirect_url,
-            }))
-          );
-        }
-      })
-      .catch(() => {
-        // offline — static fallback already served by the route
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // catalog reads directly from src/data/hijabs.json (TudungPeople synced
+  // permanently via scripts/sync-tudungpeople.ts)
+  const hijabs = baseHijabs;
 
   const compareCount = (compareA ? 1 : 0) + (compareB ? 1 : 0);
 
