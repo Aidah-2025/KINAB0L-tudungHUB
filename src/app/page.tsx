@@ -7,9 +7,14 @@ const hijabs = rawHijabs as Hijab[];
 import { colorDistance } from "@/lib/color";
 import { useMemo, useState } from "react";
 import Image from "next/image";
-import TryOnModal from "@/components/TryOnModal";
 import CompareModal from "@/components/CompareModal";
 import MatchBaju from "@/components/MatchBaju";
+import SkinToneSelector from "@/components/SkinToneSelector";
+import {
+  colorTheoryScore,
+  colorTheoryVerdict,
+  type SkinProfile,
+} from "@/lib/colorTheory";
 
 const TYPES = ["Shawl", "Bawal", "Instant"] as const;
 const FABRICS = ["Modal", "Cotton", "Chiffon", "Satin", "Jersey"] as const;
@@ -269,13 +274,13 @@ function PriceRangeSlider({
 function ProductCard({
   hijab,
   matchPct,
-  onTryOn,
+  glowPct,
   compareState,
   onToggleCompare,
 }: {
   hijab: Hijab;
   matchPct?: number;
-  onTryOn: (h: Hijab) => void;
+  glowPct?: number;
   compareState: "none" | "slot-a" | "slot-b" | "favourite";
   onToggleCompare: (h: Hijab) => void;
 }) {
@@ -303,6 +308,11 @@ function ProductCard({
         {matchPct !== undefined && (
           <span className="absolute left-3 top-3 z-10 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">
             {matchPct}% color match
+          </span>
+        )}
+        {glowPct !== undefined && glowPct >= 72 && (
+          <span className="absolute right-3 top-3 z-10 rounded-full bg-gradient-to-r from-amber-300 to-yellow-200 px-2.5 py-1 text-[11px] font-bold text-amber-900 shadow-md ring-1 ring-amber-400">
+            ✨ Glow Match
           </span>
         )}
         <span className="absolute bottom-3 left-3 z-10 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-stone-700 shadow-sm backdrop-blur-sm">
@@ -348,13 +358,6 @@ function ProductCard({
               : "+ Compare"}
         </button>
 
-        <button
-          onClick={() => onTryOn(hijab)}
-          className="w-full rounded-full bg-rose-700 px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-rose-800"
-        >
-          ✨ Try On &amp; Style with ILMU
-        </button>
-
         <a
           href={hijab.redirect_url}
           target="_blank"
@@ -378,7 +381,6 @@ export default function Home() {
     PRICE_MIN,
     PRICE_MAX,
   ]);
-  const [tryOnHijab, setTryOnHijab] = useState<Hijab | null>(null);
   const [colorFamily, setColorFamily] = useState<ColorFamily>("all");
   const [customColor, setCustomColor] = useState<string | null>(null);
   const [bajuColor, setBajuColor] = useState<string | null>(null);
@@ -388,6 +390,8 @@ export default function Home() {
   const [compareOpen, setCompareOpen] = useState(false);
   /** Locked favourite from the comparison modal's "★ Pick as Favourite". */
   const [favourite, setFavourite] = useState<Hijab | null>(null);
+  const [skinProfile, setSkinProfile] = useState<SkinProfile | null>(null);
+  const [skinSort, setSkinSort] = useState(false);
 
   const compareCount = (compareA ? 1 : 0) + (compareB ? 1 : 0);
 
@@ -476,7 +480,14 @@ export default function Home() {
         h.price_myr <= maxPrice
     );
 
-    if (priceSort === "low-high") {
+    if (skinSort && skinProfile) {
+      // "Best for My Skin Tone": score each hijab against the saved profile
+      list = [...list].sort(
+        (a, b) =>
+          colorTheoryScore(b.hex_color, skinProfile) -
+          colorTheoryScore(a.hex_color, skinProfile)
+      );
+    } else if (priceSort === "low-high") {
       list = [...list].sort((a, b) => a.price_myr - b.price_myr);
     } else if (priceSort === "high-low") {
       list = [...list].sort((a, b) => b.price_myr - a.price_myr);
@@ -521,8 +532,12 @@ export default function Home() {
               )
             )
           : undefined,
+      glowPct:
+        skinProfile && skinSort
+          ? colorTheoryScore(h.hex_color, skinProfile)
+          : undefined,
     }));
-  }, [selectedColor, customColor, bajuColor, colorFamily, selectedType, selectedFabrics, selectedPattern, priceSort, minPrice, maxPrice]);
+  }, [selectedColor, customColor, bajuColor, colorFamily, skinProfile, skinSort, selectedType, selectedFabrics, selectedPattern, priceSort, minPrice, maxPrice]);
 
   /** Swatches visible in the picker, honoring the active family filter. */
   const visibleSwatches = useMemo(
@@ -830,24 +845,46 @@ export default function Home() {
             setCustomColor(null);
           }}
         />
+
+        {/* Skin tone & undertone personalization */}
+        <SkinToneSelector profile={skinProfile} onChange={setSkinProfile} />
+
+        {/* Best for My Skin Tone sort toggle */}
+        {skinProfile && (
+          <div className="mt-4 flex items-center justify-between rounded-full bg-stone-100 px-4 py-2.5">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-stone-700">
+              <input
+                type="checkbox"
+                checked={skinSort}
+                onChange={(e) => setSkinSort(e.target.checked)}
+                className="h-4 w-4 accent-rose-700"
+              />
+              Best for My Skin Tone
+            </label>
+            {skinSort && (
+              <button
+                onClick={() => setSkinSort(false)}
+                className="text-xs font-medium text-rose-700 hover:underline"
+              >
+                Turn off
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       <div className="grid grid-cols-1 gap-5 transition-all duration-300 sm:grid-cols-2 lg:grid-cols-4">
-        {products.map(({ hijab, matchPct }) => (
+        {products.map(({ hijab, matchPct, glowPct }) => (
           <ProductCard
             key={hijab.id}
             hijab={hijab}
             matchPct={matchPct}
-            onTryOn={setTryOnHijab}
+            glowPct={glowPct}
             compareState={compareStateFor(hijab)}
             onToggleCompare={toggleCompare}
           />
         ))}
       </div>
-
-      {tryOnHijab && (
-        <TryOnModal hijab={tryOnHijab} onClose={() => setTryOnHijab(null)} />
-      )}
 
       {compareOpen && compareA && compareB && (
         <CompareModal
@@ -859,7 +896,7 @@ export default function Home() {
       )}
 
       {/* floating compare bar */}
-      {(compareCount > 0 || favourite) && !tryOnHijab && !compareOpen && (
+      {(compareCount > 0 || favourite) && !compareOpen && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
             <div className="flex items-center gap-2">

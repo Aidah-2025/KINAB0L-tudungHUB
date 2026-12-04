@@ -1,6 +1,13 @@
 "use client";
 
 import type { Hijab } from "@/lib/types";
+import {
+  colorTheoryVerdict,
+  SKIN_DEPTHS,
+  UNDERTONES,
+  STORAGE_KEY,
+  type SkinProfile,
+} from "@/lib/colorTheory";
 import { useEffect, useState } from "react";
 
 interface Verdict {
@@ -80,8 +87,19 @@ export default function CompareModal({
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [skinProfile, setSkinProfile] = useState<SkinProfile | null>(null);
 
   const lowerPrice = Math.min(hijabA.price_myr, hijabB.price_myr);
+
+  useEffect(() => {
+    // read the persisted skin profile set in the catalog's SkinToneSelector
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) setSkinProfile(JSON.parse(raw) as SkinProfile);
+    } catch {
+      // no stored profile
+    }
+  }, []);
 
   async function askIlmu() {
     setLoading(true);
@@ -91,7 +109,12 @@ export default function CompareModal({
       const res = await fetch("/api/compare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hijabA, hijabB, occasion: occasion.trim() }),
+        body: JSON.stringify({
+          hijabA,
+          hijabB,
+          occasion: occasion.trim(),
+          skinProfile: skinProfile ?? undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Something went wrong.");
@@ -229,6 +252,12 @@ export default function CompareModal({
               {attrRow("Styling difficulty", diffA.label, diffB.label)}
               {attrRow("Drape behaviour", diffA.note, diffB.note)}
               {attrRow("Best occasions", bestOccasions(hijabA), bestOccasions(hijabB))}
+              {skinProfile &&
+                attrRow(
+                  "Skin Tone & Color Theory",
+                  colorTheoryVerdict(hijabA.hex_color, skinProfile).label,
+                  colorTheoryVerdict(hijabB.hex_color, skinProfile).label
+                )}
             </tbody>
           </table>
         </div>
@@ -237,6 +266,15 @@ export default function CompareModal({
         <div className="mt-6 rounded-xl bg-white p-5 ring-1 ring-stone-200">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-stone-500">
             Ask ILMU for a head-to-head verdict
+            {skinProfile && (
+              <span className="ml-2 normal-case text-stone-400">
+                · factoring in{" "}
+                {SKIN_DEPTHS.find((d) => d.key === skinProfile.depth)?.label} (
+                {SKIN_DEPTHS.find((d) => d.key === skinProfile.depth)?.malay}) ·{" "}
+                {UNDERTONES.find((u) => u.key === skinProfile.undertone)?.label}{" "}
+                undertone
+              </span>
+            )}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input

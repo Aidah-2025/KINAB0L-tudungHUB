@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Same base-URL normalization as /api/try-on and /api/compare.
+  // Same base-URL normalization as /api/compare.
   const rawBase = process.env.ILMU_BASE_URL || "https://api.ilmu.ai/v1";
   const trimmed = rawBase.trim().replace(/\/+$/, "");
   const endpoint = trimmed.endsWith("/chat/completions")
