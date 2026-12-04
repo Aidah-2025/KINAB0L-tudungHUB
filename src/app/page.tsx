@@ -564,11 +564,8 @@ export default function Home() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <header className="mb-10 text-center">
-        <h1 className="flex items-baseline justify-center text-4xl tracking-tight sm:text-5xl">
-          <span className="font-semibold text-stone-900">tudung</span>
-          <span className="font-script px-3 text-5xl font-normal leading-none text-rose-700 sm:px-4 sm:text-6xl">
-            Hub
-          </span>
+        <h1 className="text-4xl font-bold tracking-tight text-stone-900 sm:text-5xl">
+          tudung<span className="text-rose-700">HUB</span>
         </h1>
         <p className="mt-2 text-stone-600">
           Discover hijabs from your favourite brands — choose, compare,
