@@ -1,2 +1,2 @@
 # KINAB0L-tudungHUB
-A color-first hijab discovery and comparison platform with ILMU-powered AI virtual styling and direct brand checkout. Built for Jom Bina 2026.
+Shopping for the right hijab online often means opening ten browser tabs across different local brands, struggling to tell subtle undertones apart, and hoping a shade complements both your outfit and complexion. tudungHUB solves this by unifying Malaysian modest-fashion catalogs—such as TudungPeople and other local favorites—into a single, color-intelligent shopping experience: choose, compare, purchase!
